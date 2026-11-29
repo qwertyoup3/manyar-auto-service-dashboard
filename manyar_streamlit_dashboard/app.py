@@ -7,6 +7,7 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 
@@ -75,7 +76,8 @@ USAGE_REQUIRED = {
 }
 
 # ============================================================
-# PALET WARNA SELARAS WEB MANYAR AUTO SERVICE
+# PALET WARNA
+# Merah = branding saja (tab, aksen UI). Grafik memakai DARK + abu senada.
 # ============================================================
 
 MAS_RED = "#E60000"
@@ -86,7 +88,32 @@ BG_PAGE = "#F8F9FA"
 BG_CARD = "#FFFFFF"
 BORDER_LIGHT = "#E5E7EB"
 DARK = "#1F2937"
-MUTED = "#4B5563"
+MUTED = "#919191"
+
+# Skala warna grafik (satu keluarga: slate/abu kebiruan gelap)
+CH_DARK = DARK          # utama
+CH_700 = "#374151"
+CH_600 = "#4B5563"
+CH_500 = "#6B7280"
+CH_400 = "#9CA3AF"
+CH_300 = "#D1D5DB"
+
+# Palet grafik: SEMUA grafik memakai perpaduan dua warna ini
+CHART_LIGHT = "#BCCDE0"   # batang/irisan biasa, nilai rendah
+CHART_MID = "#869DB9"     # tingkat menengah (campuran keduanya)
+CHART_DARK = "#4F6D92"    # sorotan, nilai utama, garis
+
+# Target awal MAPE: hanya garis acuan target uji, bukan klaim capaian
+MAPE_TARGET_UJI = 10.0
+
+# Batas kekurangan stok (terhadap stok minimum) untuk warna merah pada grafik stok kritis
+STOCK_HIGH_RATIO = 0.5
+
+# Singkatan bulan bahasa Indonesia untuk label sumbu X yang seragam
+BULAN_ID = {
+    1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "Mei", 6: "Jun",
+    7: "Jul", 8: "Agu", 9: "Sep", 10: "Okt", 11: "Nov", 12: "Des",
+}
 
 
 # ============================================================
@@ -95,14 +122,6 @@ MUTED = "#4B5563"
 
 def svg_icon(name: str, color: str = "currentColor", size: int = 18) -> str:
     icons = {
-        "dashboard": (
-            f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
-            f'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-            f'<rect x="3" y="3" width="7" height="7" rx="1"></rect>'
-            f'<rect x="14" y="3" width="7" height="7" rx="1"></rect>'
-            f'<rect x="14" y="14" width="7" height="7" rx="1"></rect>'
-            f'<rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>'
-        ),
         "inventory": (
             f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
             f'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -122,7 +141,7 @@ def svg_icon(name: str, color: str = "currentColor", size: int = 18) -> str:
 
 
 # ============================================================
-# CUSTOM CSS
+# CUSTOM CSS (LAYOUT DIBUAT LEBIH RINGKAS)
 # ============================================================
 
 st.markdown(
@@ -137,33 +156,71 @@ header[data-testid="stHeader"] {{
     backdrop-filter: blur(6px);
 }}
 .block-container {{
-    padding-top: 3.5rem !important;
-    padding-bottom: 3rem !important;
-    max-width: 1480px;
+    padding-top: 4rem !important;
+    padding-bottom: 1.5rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+    max-width: 1500px;
+}}
+div[data-testid="stVerticalBlock"] {{
+    gap: 1rem;
+}}
+/* Judul section (div custom, tidak bergantung CSS heading Streamlit) */
+.section-title {{
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: {DARK};
+    line-height: 1.5;
+    margin: 0.7rem 0 0 0;
+    padding-bottom: 0.5rem;
+}}
+[data-testid="stSidebar"] .section-title {{
+    margin: 0.2rem 0 0.4rem 0;
+    padding-bottom: 0.3rem;
+}}
+.section-title.sub {{
+    font-size: 0.95rem;
+    margin-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}}
+/* Grid kartu: tinggi kartu otomatis sama */
+.card-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+}}
+/* Grafik tampil sebagai kartu agar seragam dengan KPI */
+div[data-testid="stPlotlyChart"] {{
+    background-color: {BG_CARD};
+    border: 1px solid {BORDER_LIGHT};
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }}
 [data-testid="stSidebar"] {{
     background-color: {BG_CARD};
     border-right: 1px solid {BORDER_LIGHT};
 }}
 [data-testid="stSidebar"] .block-container {{
-    padding-top: 1.5rem !important;
+    padding-top: 1.2rem !important;
 }}
 .sidebar-brand {{
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 4px 2px 16px 2px;
+    gap: 10px;
+    padding: 2px 2px 12px 2px;
     border-bottom: 1px solid {BORDER_LIGHT};
-    margin-bottom: 16px;
+    margin-bottom: 10px;
 }}
 .sidebar-brand-title {{
-    font-size: 1.02rem;
+    font-size: 0.95rem;
     font-weight: 700;
     color: {DARK};
     line-height: 1.2;
 }}
 .sidebar-brand-sub {{
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: #6B7280;
     font-weight: 500;
 }}
@@ -171,27 +228,32 @@ header[data-testid="stHeader"] {{
     background-color: {MAS_RED_SOFT};
     color: {MAS_RED_DARK};
     border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 0.9rem;
+    padding: 8px 12px;
+    font-size: 0.88rem;
     font-weight: 600;
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
 }}
-[data-testid="stSidebar"] span[data-baseweb="tag"],
-span[data-baseweb="tag"] {{
-    background-color: {MAS_RED_SOFT} !important;
-    color: {MAS_RED_DARK} !important;
-    border: 1px solid {MAS_RED_BORDER} !important;
-    border-radius: 6px !important;
+[data-testid="stMultiSelectTagsContainer"] [data-tag],
+[data-testid="stMultiSelect"] [data-baseweb="tag"] {{
+    background-color: {BG_CARD} !important;
+    border: 1px solid #D1D5DB !important;
+    border-radius: 8px !important;
+    color: {DARK} !important;
 }}
-span[data-baseweb="tag"] span {{
-    color: {MAS_RED_DARK} !important;
-    font-weight: 600 !important;
+[data-testid="stMultiSelectTagsContainer"] [data-tag] *,
+[data-testid="stMultiSelect"] [data-baseweb="tag"] * {{
+    color: {DARK} !important;
+    font-weight: 500 !important;
 }}
-span[data-baseweb="tag"] svg {{
-    fill: {MAS_RED_DARK} !important;
+[data-testid="stMultiSelectTagsContainer"] [data-tag] svg,
+[data-testid="stMultiSelect"] [data-baseweb="tag"] svg {{
+    fill: {DARK} !important;
+}}
+[data-testid="stMultiSelectTagsContainer"] [data-tag]:hover {{
+    border-color: #9CA3AF !important;
 }}
 div[data-baseweb="select"] > div:focus-within,
 div[data-baseweb="input"] > div:focus-within {{
@@ -202,64 +264,65 @@ div[data-baseweb="input"] > div:focus-within {{
     background-color: {BG_CARD};
     border: 1px solid {BORDER_LIGHT};
     border-radius: 12px;
-    padding: 16px 22px;
-    margin-bottom: 20px;
+    padding: 10px 18px;
+    margin-bottom: 4px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 8px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }}
 .top-navbar-left {{
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
 }}
 .eyebrow {{
     color: {MAS_RED};
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
 }}
 .main-title {{
-    font-size: 1.55rem;
+    font-size: 1.3rem;
     line-height: 1.2;
     font-weight: 700;
     color: {DARK};
     margin: 0;
 }}
 .subtitle {{
-    color: #6B7280;
-    font-size: 0.88rem;
-    margin-top: 4px;
+    color: {MUTED};
+    font-size: 0.8rem;
+    margin-top: 2px;
 }}
 .status-badge {{
     background-color: {MAS_RED_SOFT};
     color: {MAS_RED_DARK};
     border: 1px solid {MAS_RED_BORDER};
-    padding: 6px 14px;
+    padding: 5px 12px;
     border-radius: 999px;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
     gap: 6px;
 }}
 .status-dot {{
-    height: 8px;
-    width: 8px;
+    height: 7px;
+    width: 7px;
     background-color: {MAS_RED};
     border-radius: 50%;
     display: inline-block;
 }}
+/* KPI */
 div[data-testid="stMetric"] {{
     background-color: {BG_CARD};
     border: 1px solid {BORDER_LIGHT};
-    border-radius: 12px;
-    padding: 16px 18px;
+    border-radius: 10px;
+    padding: 10px 14px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }}
@@ -269,109 +332,122 @@ div[data-testid="stMetric"]:hover {{
 }}
 div[data-testid="stMetricLabel"] p {{
     color: #6B7280 !important;
-    font-size: 0.85rem !important;
+    font-size: 0.78rem !important;
     font-weight: 500 !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
 }}
 div[data-testid="stMetricValue"] div {{
     color: {DARK} !important;
-    font-size: 1.65rem !important;
+    font-size: 1.3rem !important;
     font-weight: 700 !important;
+    line-height: 1.3 !important;
 }}
-/* Navigasi Tab Garis Bawah Merah */
-div[data-testid="stTabs"] button[data-baseweb="tab"] {{
-    background-color: transparent !important;
-    border: none !important;
-    padding: 10px 20px !important;
+
+/* ===== Navigasi Tab: merah saat hover & saat aktif ===== */
+[data-testid="stTabs"] [role="tab"],
+[data-testid="stTabs"] [role="tab"] p,
+[data-baseweb="tab"],
+[data-baseweb="tab"] p {{
     color: {MUTED} !important;
+    font-size: 0.9rem !important;
     font-weight: 500 !important;
-    font-size: 0.95rem !important;
-    transition: color 0.15s ease;
 }}
-div[data-testid="stTabs"] button[data-baseweb="tab"]:hover {{
+[data-testid="stTabs"] [role="tab"]:hover,
+[data-testid="stTabs"] [role="tab"]:hover p,
+[data-baseweb="tab"]:hover,
+[data-baseweb="tab"]:hover p {{
     color: {MAS_RED} !important;
 }}
-div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {{
+[data-testid="stTabs"] [role="tab"][aria-selected="true"],
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p,
+[data-baseweb="tab"][aria-selected="true"],
+[data-baseweb="tab"][aria-selected="true"] p {{
     color: {MAS_RED} !important;
     font-weight: 700 !important;
 }}
-div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {{
+[data-baseweb="tab-highlight"] {{
     background-color: {MAS_RED} !important;
-    height: 3px !important;
-    border-radius: 3px 3px 0 0 !important;
 }}
-div[data-testid="stTabs"] div[data-baseweb="tab-border"] {{
-    background-color: {BORDER_LIGHT} !important;
-}}
+
 .insight-card {{
     background-color: {BG_CARD};
     border: 1px solid {BORDER_LIGHT};
-    border-top: 3px solid {MAS_RED};
-    border-radius: 12px;
-    padding: 16px 18px;
-    min-height: 150px;
+    border-radius: 10px;
+    padding: 12px 14px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }}
 .insight-kicker {{
-    color: {MAS_RED};
-    font-size: 0.72rem;
+    color: {DARK};
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }}
 .insight-title {{
-    color: {DARK};
-    font-size: 1.02rem;
+    color: {MAS_RED};
+    font-size: 0.95rem;
     font-weight: 700;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }}
 .insight-body {{
     color: #6B7280;
-    font-size: 0.87rem;
-    line-height: 1.5;
+    font-size: 0.8rem;
+    line-height: 1.45;
 }}
 .rec-card {{
     background-color: {BG_CARD};
     border: 1px solid {BORDER_LIGHT};
-    border-radius: 12px;
-    padding: 16px 18px;
+    border-radius: 10px;
+    padding: 12px 14px;
     height: 100%;
 }}
 .rec-number {{
     display: inline-block;
     background-color: {MAS_RED_SOFT};
     color: {MAS_RED_DARK};
+    border: 1px solid {MAS_RED_BORDER};
     font-weight: 700;
-    font-size: 0.78rem;
-    padding: 3px 10px;
+    font-size: 0.74rem;
+    padding: 2px 9px;
     border-radius: 6px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }}
 .clean-callout {{
     background-color: {BG_CARD};
     border: 1px solid {BORDER_LIGHT};
-    border-left: 4px solid {MAS_RED};
     border-radius: 8px;
-    padding: 12px 16px;
-    margin-top: 14px;
-    margin-bottom: 14px;
+    padding: 9px 14px;
+    margin-top: 6px;
+    margin-bottom: 6px;
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 0.88rem;
+    font-size: 0.82rem;
     color: {DARK};
 }}
-.stDownloadButton > button {{
-    background-color: {MAS_RED};
-    color: #FFFFFF;
-    border: none;
+.stDownloadButton button,
+[data-testid="stDownloadButton"] button {{
+    background-color: {BG_CARD};
+    color: {DARK};
+    border: 1px solid #D1D5DB;
     border-radius: 8px;
-    font-weight: 600;
+    font-weight: 500;
+    font-size: 0.9rem;
     padding: 0.45rem 1rem;
+    box-shadow: none;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }}
-.stDownloadButton > button:hover {{
-    background-color: {MAS_RED_DARK};
-    color: #FFFFFF;
+.stDownloadButton button p,
+[data-testid="stDownloadButton"] button p {{
+    color: inherit !important;
+}}
+.stDownloadButton button:hover,
+[data-testid="stDownloadButton"] button:hover {{
+    background-color: {MAS_RED_SOFT};
+    color: {MAS_RED};
+    border-color: {MAS_RED};
 }}
 </style>""",
     unsafe_allow_html=True,
@@ -453,40 +529,71 @@ def angka(value: float | int, decimals: int = 0) -> str:
     return f"{value:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def insight_card(kicker: str, title: str, body: str) -> None:
-    html = (
+def bulan_label(ym: str) -> str:
+    """'2026-05' -> 'Mei 2026' (format bulan seragam untuk semua grafik)."""
+    try:
+        year, month = str(ym).split("-")[:2]
+        return f"{BULAN_ID[int(month)]} {year}"
+    except (ValueError, KeyError):
+        return str(ym)
+
+
+def juta_label(value: float | int) -> str:
+    """Format label biaya: 882345678 -> 'Rp882,3 jt' (hindari 'M' yang terbaca Miliar)."""
+    if pd.isna(value):
+        return "—"
+    return "Rp" + angka(value / 1_000_000, 1) + " jt"
+
+
+def section_title(text: str, sub: bool = False) -> None:
+    cls = "section-title sub" if sub else "section-title"
+    st.markdown(f'<div class="{cls}">{text}</div>', unsafe_allow_html=True)
+
+
+def insight_card(kicker: str, title: str, body: str) -> str:
+    return (
         f'<div class="insight-card">'
         f'<div class="insight-kicker">{kicker}</div>'
         f'<div class="insight-title">{title}</div>'
         f'<div class="insight-body">{body}</div>'
         f'</div>'
     )
-    st.markdown(html, unsafe_allow_html=True)
+
+
+def card_grid(cards: list[str]) -> None:
+    st.markdown(
+        '<div class="card-grid">' + "".join(cards) + '</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_callout(icon_name: str, content_html: str) -> None:
     html = (
         f'<div class="clean-callout">'
-        f'{svg_icon(icon_name, MAS_RED, 18)}'
+        f'{svg_icon(icon_name, CH_500, 18)}'
         f'<div>{content_html}</div>'
         f'</div>'
     )
     st.markdown(html, unsafe_allow_html=True)
 
 
-def chart_layout(fig, height: int = 350):
+def chart_layout(fig, height: int = 300):
     fig.update_layout(
         height=height,
-        margin=dict(l=14, r=32, t=54, b=14),  # r & t diperbesar agar label lega
+        margin=dict(l=10, r=24, t=42, b=10),
         paper_bgcolor=BG_CARD,
         plot_bgcolor=BG_CARD,
-        font=dict(color=DARK, family="Inter, Arial, sans-serif"),
-        title_font=dict(size=15, color=DARK),
+        font=dict(color=DARK, family="Inter, Arial, sans-serif", size=12),
+        title_font=dict(size=14, color=DARK),
         legend_title_text="",
         hoverlabel=dict(bgcolor="white", font_color=DARK, bordercolor=BORDER_LIGHT),
+        separators=",.",  # desimal koma, pemisah ribuan titik (format Indonesia)
     )
-    fig.update_xaxes(showgrid=False, linecolor=BORDER_LIGHT)
-    fig.update_yaxes(gridcolor="#F3F4F6", zeroline=False)
+    axis_title = dict(size=12, color=CH_500)
+    fig.update_xaxes(showgrid=False, linecolor=BORDER_LIGHT, automargin=True,
+                     title_font=axis_title, tickfont=dict(size=11))
+    fig.update_yaxes(gridcolor="#F3F4F6", zeroline=False, automargin=True,
+                     title_font=axis_title, tickfont=dict(size=11))
     return fig
 
 
@@ -546,7 +653,7 @@ with st.sidebar:
     if logo_b64:
         brand_html = (
             f'<div class="sidebar-brand">'
-            f'<img src="data:image/png;base64,{logo_b64}" width="44" style="border-radius: 6px; object-fit: contain;">'
+            f'<img src="data:image/png;base64,{logo_b64}" width="40" style="border-radius: 6px; object-fit: contain;">'
             f'<div>'
             f'<div class="sidebar-brand-title">Manyar Auto Service</div>'
             f'<div class="sidebar-brand-sub">BI &amp; Analytics Portal</div>'
@@ -557,14 +664,7 @@ with st.sidebar:
         st.markdown("## Manyar Auto Service")
         st.caption("BI & Analytics Portal")
 
-    nav_pill_html = (
-        f'<div class="nav-pill-active">'
-        f'{svg_icon("dashboard", MAS_RED_DARK, 18)}'
-        f'<span>Dashboard</span></div>'
-    )
-    st.markdown(nav_pill_html, unsafe_allow_html=True)
-
-    st.markdown("#### Filter Data")
+    section_title("Filter Data")
 
     valid_dates = service["tanggal_servis"].dropna()
     min_date = valid_dates.min().date()
@@ -635,7 +735,7 @@ critical_inventory = filtered_inventory.loc[
 # ============================================================
 
 logo_html = (
-    f'<img src="data:image/png;base64,{logo_b64}" width="54" style="object-fit: contain;">'
+    f'<img src="data:image/png;base64,{logo_b64}" width="44" style="object-fit: contain;">'
     if logo_b64
     else ""
 )
@@ -658,7 +758,7 @@ st.markdown(header_html, unsafe_allow_html=True)
 
 
 # ============================================================
-# KPI: ENAM INDIKATOR
+# KPI: ENAM INDIKATOR (SATU BARIS)
 # ============================================================
 
 total_servis = len(filtered)
@@ -695,43 +795,43 @@ critical_count = int(filtered_inventory["kritis"].sum())
 inventory_count = len(filtered_inventory)
 total_cost = filtered["biaya_sparepart"].fillna(0).sum()
 
-st.markdown("#### Ringkasan Indikator Utama")
+section_title("Ringkasan Indikator Utama")
 
-kpi_row_1 = st.columns(3)
-kpi_row_1[0].metric(
+kpi = st.columns(6)
+kpi[0].metric(
     "Total Servis",
     angka(total_servis),
     help="Jumlah record servis sesuai filter."
 )
-kpi_row_1[1].metric(
-    "Tingkat Persetujuan (ACC Rate)",
+kpi[1].metric(
+    "ACC Rate",
     f"{angka(acc_rate, 2)}%",
-    help=f"{angka(jumlah_acc)} servis ACC dari {angka(total_servis)} servis."
+    help=f"Tingkat persetujuan: {angka(jumlah_acc)} servis ACC dari {angka(total_servis)} servis."
 )
-kpi_row_1[2].metric(
-    "Rata-rata Durasi ACC",
+kpi[2].metric(
+    "Rata-Rata Durasi Pengerjaan",
     f"{angka(avg_duration, 1)} menit" if pd.notna(avg_duration) else "—",
     help="Rata-rata durasi hanya dihitung pada servis ACC yang memiliki durasi aktual."
 )
-
-kpi_row_2 = st.columns(3)
-kpi_row_2[0].metric(
-    "MAPE Estimasi Waktu",
+kpi[3].metric(
+    "MAPE Estimasi",
     f"{angka(mape, 2)}%" if pd.notna(mape) else "—",
-    help="Mean Absolute Percentage Error pada servis ACC dengan durasi dan estimasi valid."
+    help=(
+        "Mean Absolute Percentage Error pada servis ACC dengan durasi dan estimasi valid. "
+        "Target awal MAPE < 10% adalah target uji, bukan klaim capaian saat ini; "
+        "evaluasi dilakukan pada transaksi riil."
+    ),
 )
-kpi_row_2[1].metric(
-    "Item Stok Kritis",
-    f"{critical_count} / {inventory_count} item",
+kpi[4].metric(
+    "Stok Kritis",
+    f"{critical_count} / {inventory_count}",
     help="Snapshot inventori: stok akhir <= stok minimum. Tidak terpengaruh filter servis."
 )
-kpi_row_2[2].metric(
+kpi[5].metric(
     "Total Biaya Sparepart",
     rupiah(total_cost),
     help="Jumlah biaya sparepart yang terhubung dengan servis sesuai filter."
 )
-
-st.markdown('<div style="height: 12px;"></div>', unsafe_allow_html=True)
 
 
 # ============================================================
@@ -750,8 +850,6 @@ tab1, tab2, tab3 = st.tabs([
 # ============================================================
 
 with tab1:
-    st.markdown("#### Gambaran Aktivitas Bengkel")
-
     if filtered.empty:
         st.info("Tidak ada servis yang sesuai dengan filter saat ini. Ubah filter pada sidebar.")
     else:
@@ -766,29 +864,33 @@ with tab1:
                 .agg(total_servis=("id_servis", "count"))
                 .sort_values("bulan")
             )
+            monthly["bulan_label"] = monthly["bulan"].map(bulan_label)
 
             fig_month = px.line(
                 monthly,
-                x="bulan",
+                x="bulan_label",
                 y="total_servis",
                 markers=True,
-                text="total_servis",
                 title="Tren Jumlah Servis per Bulan",
                 labels={
-                    "bulan": "Bulan",
+                    "bulan_label": "Bulan",
                     "total_servis": "Jumlah Servis",
                 },
             )
             fig_month.update_traces(
-                line=dict(color=MAS_RED, width=3),
-                marker=dict(size=8, color=MAS_RED_DARK),
-                textposition="top center",
+                line=dict(color=CHART_DARK, width=3),
+                marker=dict(size=8, color=CHART_DARK),
                 cliponaxis=False,
             )
             y_min = monthly["total_servis"].min()
             y_max = monthly["total_servis"].max()
             fig_month.update_yaxes(range=[max(0, y_min - 4), y_max * 1.12])
-            chart_layout(fig_month, 360)
+            fig_month.update_xaxes(
+                type="category",
+                categoryorder="array",
+                categoryarray=monthly["bulan_label"].tolist(),
+            )
+            chart_layout(fig_month, 290)
             st.plotly_chart(fig_month, use_container_width=True)
 
         with col_b:
@@ -806,19 +908,19 @@ with tab1:
                 title="Komposisi Persetujuan Servis (ACC)",
                 color="status",
                 color_discrete_map={
-                    "ACC": DARK,
-                    "Tidak ACC": "#FCA5A5",
+                    "ACC": CHART_DARK,
+                    "Tidak ACC": CHART_LIGHT,
                 },
             )
             fig_status.update_traces(
                 textposition="inside",
-                textinfo="percent+label",
+                textinfo="percent",
+                insidetextorientation="horizontal",
             )
-            chart_layout(fig_status, 360)
+            chart_layout(fig_status, 290)
             st.plotly_chart(fig_status, use_container_width=True)
 
-        st.markdown("#### Insight Utama")
-        insight_cols = st.columns(3)
+        section_title("Insight Utama")
 
         cat_duration = (
             filtered_acc.groupby("kategori_kerusakan")
@@ -830,109 +932,102 @@ with tab1:
             .sort_values("rata2_durasi", ascending=False)
         )
 
-        with insight_cols[0]:
-            if not cat_duration.empty:
-                highest = cat_duration.iloc[0]
-                lowest = cat_duration.iloc[-1]
-                highest_name = cat_duration.index[0]
-                lowest_name = cat_duration.index[-1]
-                insight_card(
-                    "Durasi Pekerjaan",
-                    f"{highest_name}: {angka(highest['rata2_durasi'], 1)} menit",
-                    f"Rata-rata durasi tertinggi pada filter terpilih. "
-                    f"Terendah adalah {lowest_name} ({angka(lowest['rata2_durasi'], 1)} menit). "
-                    "Gunakan kategori pekerjaan sebagai acuan estimasi."
-                )
-            else:
-                insight_card(
-                    "Durasi Pekerjaan",
-                    "Belum tersedia",
-                    "Tidak ada servis ACC berdurasi valid pada filter terpilih."
-                )
+        cards = []
 
-        with insight_cols[1]:
-            tidak_acc = total_servis - jumlah_acc
-            insight_card(
-                "Persetujuan Servis",
-                f"ACC Rate {angka(acc_rate, 1)}%",
-                f"{angka(jumlah_acc)} dari {angka(total_servis)} servis berstatus ACC; "
-                f"{angka(tidak_acc)} servis tidak ACC pada filter terpilih."
-            )
+        if not cat_duration.empty:
+            highest = cat_duration.iloc[0]
+            lowest = cat_duration.iloc[-1]
+            highest_name = cat_duration.index[0]
+            lowest_name = cat_duration.index[-1]
+            cards.append(insight_card(
+                "Durasi Pekerjaan",
+                f"{highest_name}: {angka(highest['rata2_durasi'], 1)} menit",
+                f"Rata-rata durasi tertinggi pada filter terpilih. "
+                f"Terendah adalah {lowest_name} ({angka(lowest['rata2_durasi'], 1)} menit). "
+                "Gunakan kategori pekerjaan sebagai acuan estimasi."
+            ))
+        else:
+            cards.append(insight_card(
+                "Durasi Pekerjaan",
+                "Belum tersedia",
+                "Tidak ada servis ACC berdurasi valid pada filter terpilih."
+            ))
 
-        with insight_cols[2]:
-            if not critical_inventory.empty:
-                first_critical = critical_inventory.iloc[0]
-                gap = abs(float(first_critical["selisih_stok"]))
-                insight_card(
-                    "Prioritas Inventori",
-                    f"{critical_count} dari {inventory_count} item kritis",
-                    f"Kekurangan terbesar pada {first_critical['nama_sparepart']}: "
-                    f"stok akhir {angka(first_critical['stok_akhir'])}, minimum "
-                    f"{angka(first_critical['stok_minimum'])}, selisih {angka(gap)} unit."
-                )
-            else:
-                insight_card(
-                    "Prioritas Inventori",
-                    "Tidak ada item kritis",
-                    "Seluruh stok akhir berada di atas stok minimum pada snapshot inventori."
-                )
+        tidak_acc = total_servis - jumlah_acc
+        cards.append(insight_card(
+            "Persetujuan Servis",
+            f"ACC Rate {angka(acc_rate, 1)}%",
+            f"{angka(jumlah_acc)} dari {angka(total_servis)} servis berstatus ACC; "
+            f"{angka(tidak_acc)} servis tidak ACC pada filter terpilih."
+        ))
+
+        if not critical_inventory.empty:
+            first_critical = critical_inventory.iloc[0]
+            gap = abs(float(first_critical["selisih_stok"]))
+            cards.append(insight_card(
+                "Prioritas Inventori",
+                f"{critical_count} dari {inventory_count} item kritis",
+                f"Kekurangan terbesar pada {first_critical['nama_sparepart']}: "
+                f"stok akhir {angka(first_critical['stok_akhir'])}, minimum "
+                f"{angka(first_critical['stok_minimum'])}, selisih {angka(gap)} unit."
+            ))
+        else:
+            cards.append(insight_card(
+                "Prioritas Inventori",
+                "Tidak ada item kritis",
+                "Seluruh stok akhir berada di atas stok minimum pada snapshot inventori."
+            ))
+
+        card_grid(cards)
 
         if not monthly.empty:
             busiest = monthly.loc[monthly["total_servis"].idxmax()]
             quietest = monthly.loc[monthly["total_servis"].idxmin()]
             render_callout(
                 "info",
-                f'<b>Aktivitas Bulanan:</b> Bulan tersibuk adalah <b>{busiest["bulan"]}</b> '
+                f'<b>Aktivitas Bulanan:</b> Bulan tersibuk adalah <b>{busiest["bulan_label"]}</b> '
                 f'({angka(busiest["total_servis"])} servis), sedangkan terendah '
-                f'<b>{quietest["bulan"]}</b> ({angka(quietest["total_servis"])} servis).'
+                f'<b>{quietest["bulan_label"]}</b> ({angka(quietest["total_servis"])} servis).'
             )
 
-    st.markdown("#### Rekomendasi Keputusan")
-    rec1, rec2, rec3 = st.columns(3)
+    section_title("Rekomendasi Keputusan")
 
-    with rec1:
-        names = (
-            ", ".join(critical_inventory["nama_sparepart"].head(3).astype(str).tolist())
-            if not critical_inventory.empty
-            else "Tidak ada item kritis saat ini"
-        )
-        rec1_html = (
-            f'<div class="rec-card">'
-            f'<span class="rec-number">1. Prioritas Stok Kritis</span>'
-            f'<p style="font-size:0.88rem; color:{DARK}; margin-bottom:6px;">'
-            f'<b>Pelaksana:</b> Admin gudang &amp; owner. Verifikasi kebutuhan dan <i>lead time</i> pemasok untuk: <b>{names}</b>.'
-            f'</p>'
-            f'<p style="font-size:0.85rem; color:#6B7280; margin:0;">'
-            f'<b>Target uji:</b> Item kritis turun dari {critical_count} menjadi 0 dalam satu bulan setelah verifikasi.'
-            f'</p></div>'
-        )
-        st.markdown(rec1_html, unsafe_allow_html=True)
-
-    with rec2:
-        rec2_html = (
-            f'<div class="rec-card">'
-            f'<span class="rec-number">2. Perbaikan Estimasi Servis</span>'
-            f'<p style="font-size:0.88rem; color:{DARK}; margin-bottom:6px;">'
-            f'<b>Pelaksana:</b> Admin bengkel. Gunakan kategori pekerjaan dan tingkat keparahan sebagai masukan estimasi awal.'
-            f'</p>'
-            f'<p style="font-size:0.85rem; color:#6B7280; margin:0;">'
-            f'<b>Ukuran keberhasilan:</b> Evaluasi MAPE pada transaksi aktual; target uji MAPE &lt; 10%.'
-            f'</p></div>'
-        )
-        st.markdown(rec2_html, unsafe_allow_html=True)
-
-    with rec3:
-        rec3_html = (
-            f'<div class="rec-card">'
-            f'<span class="rec-number">3. Validasi Transaksi Aktual</span>'
-            f'<p style="font-size:0.88rem; color:{DARK}; margin-bottom:6px;">'
-            f'<b>Pelaksana:</b> Owner &amp; tim administrasi. Kumpulkan transaksi aktual untuk menguji ulang pola statistik.'
-            f'</p>'
-            f'<p style="font-size:0.85rem; color:#6B7280; margin:0;">'
-            f'<b>Ukuran keberhasilan:</b> Tersedia minimal tiga bulan data aktual dari sistem web yang siap divalidasi.'
-            f'</p></div>'
-        )
-        st.markdown(rec3_html, unsafe_allow_html=True)
+    names = (
+        ", ".join(critical_inventory["nama_sparepart"].head(3).astype(str).tolist())
+        if not critical_inventory.empty
+        else "Tidak ada item kritis saat ini"
+    )
+    rec1_html = (
+        f'<div class="rec-card">'
+        f'<span class="rec-number">1. Prioritas Stok Kritis</span>'
+        f'<p style="font-size:0.82rem; color:{DARK}; margin-bottom:4px;">'
+        f'<b>Pelaksana:</b> Admin gudang &amp; owner. Verifikasi kebutuhan dan <i>lead time</i> pemasok untuk: <b>{names}</b>.'
+        f'</p>'
+        f'<p style="font-size:0.8rem; color:#6B7280; margin:0;">'
+        f'<b>Target uji:</b> Item kritis turun dari {critical_count} menjadi 0 dalam satu bulan setelah verifikasi.'
+        f'</p></div>'
+    )
+    rec2_html = (
+        f'<div class="rec-card">'
+        f'<span class="rec-number">2. Perbaikan Estimasi Servis</span>'
+        f'<p style="font-size:0.82rem; color:{DARK}; margin-bottom:4px;">'
+        f'<b>Pelaksana:</b> Admin bengkel. Gunakan kategori pekerjaan dan tingkat keparahan sebagai masukan estimasi awal.'
+        f'</p>'
+        f'<p style="font-size:0.8rem; color:#6B7280; margin:0;">'
+        f'<b>Ukuran keberhasilan:</b> Evaluasi MAPE pada transaksi aktual; target uji MAPE &lt; 10%.'
+        f'</p></div>'
+    )
+    rec3_html = (
+        f'<div class="rec-card">'
+        f'<span class="rec-number">3. Validasi Transaksi Aktual</span>'
+        f'<p style="font-size:0.82rem; color:{DARK}; margin-bottom:4px;">'
+        f'<b>Pelaksana:</b> Owner &amp; tim administrasi. Kumpulkan transaksi aktual untuk menguji ulang pola statistik.'
+        f'</p>'
+        f'<p style="font-size:0.8rem; color:#6B7280; margin:0;">'
+        f'<b>Ukuran keberhasilan:</b> Tersedia minimal tiga bulan data aktual dari sistem web yang siap divalidasi.'
+        f'</p></div>'
+    )
+    card_grid([rec1_html, rec2_html, rec3_html])
 
 
 # ============================================================
@@ -940,7 +1035,7 @@ with tab1:
 # ============================================================
 
 with tab2:
-    st.markdown("#### Analisis Durasi dan Aktivitas Servis")
+    section_title("Analisis Durasi dan Aktivitas Servis")
 
     if filtered.empty:
         st.info("Tidak ada data operasional pada filter terpilih.")
@@ -971,11 +1066,7 @@ with tab2:
                     },
                     hover_data={"jumlah_servis": True},
                     color="rata2_durasi",
-                    color_continuous_scale=["#FCA5A5", MAS_RED, "#7F1D1D"],
-                )
-                fig_category.update_traces(
-                    texttemplate="%{x:.1f}",
-                    textposition="outside",
+                    color_continuous_scale=[CHART_LIGHT, CHART_DARK],
                 )
                 fig_category.update_traces(
                     texttemplate="%{x:.1f}",
@@ -984,7 +1075,7 @@ with tab2:
                 )
                 fig_category.update_xaxes(range=[0, category_duration["rata2_durasi"].max() * 1.18])
                 fig_category.update_coloraxes(showscale=False)
-                chart_layout(fig_category, 430)
+                chart_layout(fig_category, 320)
                 st.plotly_chart(fig_category, use_container_width=True)
             else:
                 st.info("Belum tersedia durasi ACC untuk grafik kategori.")
@@ -1017,9 +1108,9 @@ with tab2:
                     hover_data={"jumlah_servis": True},
                     color="tingkat_keparahan",
                     color_discrete_map={
-                        "Ringan": "#9CA3AF",
-                        "Sedang": "#F87171",
-                        "Berat": MAS_RED_DARK,
+                        "Ringan": CHART_LIGHT,
+                        "Sedang": CHART_MID,
+                        "Berat": CHART_DARK,
                     },
                 )
                 fig_severity.update_traces(
@@ -1029,12 +1120,88 @@ with tab2:
                 )
                 fig_severity.update_yaxes(range=[0, severity_duration["rata2_durasi"].max() * 1.15])
                 fig_severity.update_layout(showlegend=False)
-                chart_layout(fig_severity, 430)
+                chart_layout(fig_severity, 320)
                 st.plotly_chart(fig_severity, use_container_width=True)
             else:
                 st.info("Belum tersedia durasi ACC untuk grafik keparahan.")
 
-        st.markdown("#### Tren Biaya dan Penggunaan Sparepart")
+        # ---------- Evaluasi akurasi estimasi vs aktual per kategori ----------
+        section_title("Evaluasi Akurasi Estimasi Waktu")
+
+        mape_src = filtered_acc.loc[
+            filtered_acc["estimasi_menit"].notna()
+            & (filtered_acc["durasi_pengerjaan_menit"] > 0)
+        ].copy()
+        mape_src["ape"] = (
+            (mape_src["estimasi_menit"] - mape_src["durasi_pengerjaan_menit"]).abs()
+            / mape_src["durasi_pengerjaan_menit"]
+            * 100
+        )
+        mape_cat = (
+            mape_src.groupby("kategori_kerusakan", as_index=False)
+            .agg(
+                mape=("ape", "mean"),
+                jumlah_servis=("id_servis", "count"),
+                rata_estimasi=("estimasi_menit", "mean"),
+                rata_aktual=("durasi_pengerjaan_menit", "mean"),
+            )
+            .sort_values("mape", ascending=True)
+        )
+
+        if not mape_cat.empty:
+            mape_max = max(float(mape_cat["mape"].max()), MAPE_TARGET_UJI)
+
+            fig_mape = go.Figure(
+                go.Bar(
+                    x=mape_cat["mape"],
+                    y=mape_cat["kategori_kerusakan"],
+                    orientation="h",
+                    marker_color=CHART_DARK,
+                    text=[f"{angka(v, 2)}%" for v in mape_cat["mape"]],
+                    textposition="outside",
+                    cliponaxis=False,
+                    customdata=mape_cat[
+                        ["jumlah_servis", "rata_estimasi", "rata_aktual"]
+                    ].to_numpy(),
+                    hovertemplate=(
+                        "<b>%{y}</b><br>"
+                        "MAPE: %{x:.2f}%<br>"
+                        "Jumlah servis: %{customdata[0]:,.0f}<br>"
+                        "Rata-rata estimasi: %{customdata[1]:.1f} mnt<br>"
+                        "Rata-rata aktual: %{customdata[2]:.1f} mnt<extra></extra>"
+                    ),
+                )
+            )
+            fig_mape.add_vline(
+                x=MAPE_TARGET_UJI,
+                line_width=1.5,
+                line_dash="dash",
+                line_color=CH_500,
+                annotation_text=f"Target uji: {angka(MAPE_TARGET_UJI, 0)}%",
+                annotation_position="top",
+                annotation_font=dict(size=11, color=CH_500),
+            )
+            fig_mape.update_layout(
+                title_text="MAPE Estimasi Waktu per Kategori Kerusakan"
+            )
+            fig_mape.update_xaxes(
+                title_text="MAPE (%)",
+                range=[0, mape_max * 1.2],
+            )
+            fig_mape.update_yaxes(title_text="Kategori Kerusakan")
+            chart_layout(fig_mape, 320)
+            fig_mape.update_layout(margin=dict(l=10, r=24, t=58, b=10))
+            st.plotly_chart(fig_mape, use_container_width=True)
+            st.caption(
+                "MAPE per kategori dihitung dari servis ACC yang memiliki durasi aktual dan estimasi valid. "
+                "Garis putus-putus menandai target awal MAPE < 10% sebagai target uji, bukan klaim capaian saat ini; "
+                "evaluasi dilakukan pada transaksi riil."
+            )
+        else:
+            st.info("Belum tersedia data estimasi dan durasi ACC untuk evaluasi.")
+
+        # ---------- Biaya dan penggunaan sparepart ----------
+        section_title("Tren Biaya dan Penggunaan Sparepart")
         usage_by_month = (
             filtered_usage.assign(
                 bulan=filtered_usage["tanggal_servis"].dt.to_period("M").astype(str)
@@ -1050,19 +1217,41 @@ with tab2:
         if not usage_by_month.empty:
             col_u1, col_u2 = st.columns(2)
             with col_u1:
-                cost_fig = px.bar(
-                    usage_by_month,
-                    x="bulan",
-                    y="total_biaya",
-                    title="Total Biaya Sparepart per Bulan",
-                    labels={
-                        "bulan": "Bulan",
-                        "total_biaya": "Biaya Sparepart (Rp)",
-                    },
-                    text_auto=".3s",
+                usage_by_month["bulan_label"] = usage_by_month["bulan"].map(bulan_label)
+                usage_by_month["biaya_juta"] = usage_by_month["total_biaya"] / 1_000_000
+                usage_by_month["label_juta"] = usage_by_month["total_biaya"].apply(juta_label)
+
+                # Sorot bulan dengan biaya tertinggi, sisanya abu muda
+                peak_cost = usage_by_month["total_biaya"].max()
+                cost_colors = [
+                    CHART_DARK if v == peak_cost else CHART_LIGHT
+                    for v in usage_by_month["total_biaya"]
+                ]
+
+                cost_fig = go.Figure(
+                    go.Bar(
+                        x=usage_by_month["bulan_label"],
+                        y=usage_by_month["biaya_juta"],
+                        text=usage_by_month["label_juta"],
+                        textposition="outside",
+                        cliponaxis=False,
+                        marker_color=cost_colors,
+                        hovertemplate="<b>%{x}</b><br>Total biaya: %{text}<extra></extra>",
+                    )
                 )
-                cost_fig.update_traces(marker_color=MAS_RED)
-                chart_layout(cost_fig, 380)
+                cost_fig.update_layout(title_text="Total Biaya Sparepart per Bulan")
+                cost_fig.update_xaxes(
+                    title_text="Bulan",
+                    type="category",
+                    categoryorder="array",
+                    categoryarray=usage_by_month["bulan_label"].tolist(),
+                )
+                cost_fig.update_yaxes(
+                    title_text="Biaya Sparepart (Rp juta)",
+                    tickformat=",.0f",
+                    range=[0, usage_by_month["biaya_juta"].max() * 1.18],
+                )
+                chart_layout(cost_fig, 300)
                 st.plotly_chart(cost_fig, use_container_width=True)
 
             with col_u2:
@@ -1074,37 +1263,44 @@ with tab2:
                 )
 
                 if not top_parts.empty:
-                    parts_fig = px.bar(
-                        top_parts,
-                        x="total_penggunaan",
-                        y="nama_sparepart",
-                        orientation="h",
-                        text="total_penggunaan",
-                        title="Top 10 Sparepart Paling Sering Digunakan",
-                        labels={
-                            "total_penggunaan": "Total Penggunaan (unit)",
-                            "nama_sparepart": "Nama Sparepart",
-                        },
+                    # Sorot 3 sparepart teratas (3 baris terakhir karena urut naik)
+                    n_bars = len(top_parts)
+                    part_colors = [
+                        CHART_DARK if i >= n_bars - 3 else CHART_LIGHT
+                        for i in range(n_bars)
+                    ]
+
+                    parts_fig = go.Figure(
+                        go.Bar(
+                            x=top_parts["total_penggunaan"],
+                            y=top_parts["nama_sparepart"],
+                            orientation="h",
+                            text=[angka(v) for v in top_parts["total_penggunaan"]],
+                            textposition="outside",
+                            cliponaxis=False,
+                            marker_color=part_colors,
+                            hovertemplate="<b>%{y}</b><br>Total penggunaan: %{text} unit<extra></extra>",
+                        )
                     )
-                    parts_fig.update_traces(
-                        marker_color=DARK,
-                        texttemplate="%{x:.0f}",
-                        textposition="outside",
-                        cliponaxis=False,
+                    parts_fig.update_layout(
+                        title_text="Top 10 Sparepart Paling Sering Digunakan"
                     )
                     parts_fig.update_xaxes(
-                        range=[0, top_parts["total_penggunaan"].max() * 1.18]
+                        title_text="Total Penggunaan (unit)",
+                        range=[0, top_parts["total_penggunaan"].max() * 1.18],
                     )
-                    parts_fig.update_yaxes(automargin=True)
-                    chart_layout(parts_fig, 380)
+                    parts_fig.update_yaxes(title_text="Nama Sparepart")
+                    chart_layout(parts_fig, 300)
                     st.plotly_chart(parts_fig, use_container_width=True)
         else:
             st.info("Tidak ada catatan penggunaan sparepart pada periode terpilih.")
 
-        st.markdown("#### Ringkasan Tabel per Kategori Kerusakan")
+        # ---------- Tabel ringkasan (durasi terlama di baris pertama) ----------
+        section_title("Ringkasan Tabel per Kategori Kerusakan")
         if not category_duration.empty:
+            table_duration = category_duration.sort_values("rata2_durasi", ascending=False)
             st.dataframe(
-                category_duration.drop(columns=["urutan"], errors="ignore"),
+                table_duration.drop(columns=["urutan"], errors="ignore"),
                 hide_index=True,
                 use_container_width=True,
                 column_config={
@@ -1120,7 +1316,7 @@ with tab2:
 # ============================================================
 
 with tab3:
-    st.markdown("#### Monitoring Inventori Sparepart")
+    section_title("Monitoring Inventori Sparepart")
     st.caption(
         "Data inventori merupakan snapshot akhir periode. "
         "Status kritis didefinisikan sebagai stok akhir <= stok minimum."
@@ -1133,7 +1329,7 @@ with tab3:
     inv_c.metric("Proporsi Item Kritis", f"{angka(critical_pct, 1)}%")
 
     if not critical_inventory.empty:
-        st.markdown("##### Daftar Item Kritis yang Perlu Diverifikasi")
+        section_title("Daftar Item Kritis yang Perlu Diverifikasi", sub=True)
         table = critical_inventory[
             [
                 "kode_sparepart",
@@ -1162,12 +1358,26 @@ with tab3:
             },
         )
 
+        stock_df = critical_inventory.sort_values("selisih_stok").copy()
+        stock_df["rasio_kekurangan"] = np.where(
+            stock_df["stok_minimum"] > 0,
+            (stock_df["stok_minimum"] - stock_df["stok_akhir"]) / stock_df["stok_minimum"],
+            0.0,
+        )
+        label_high = f"Kekurangan ≥ {int(STOCK_HIGH_RATIO * 100)}% dari minimum"
+        label_mid = f"Kekurangan < {int(STOCK_HIGH_RATIO * 100)}% dari minimum"
+        stock_df["tingkat"] = np.where(
+            stock_df["rasio_kekurangan"] >= STOCK_HIGH_RATIO, label_high, label_mid
+        )
+
         fig_stock = px.bar(
-            critical_inventory.sort_values("selisih_stok"),
+            stock_df,
             x="selisih_stok",
             y="nama_sparepart",
             orientation="h",
             text="selisih_stok",
+            color="tingkat",
+            color_discrete_map={label_high: CHART_DARK, label_mid: CHART_LIGHT},
             title="Kesenjangan Stok Akhir terhadap Batas Minimum",
             labels={
                 "selisih_stok": "Stok Akhir - Stok Minimum (unit)",
@@ -1175,16 +1385,23 @@ with tab3:
             },
         )
         fig_stock.update_traces(
-            marker_color=MAS_RED,
             texttemplate="%{x:.0f}",
             textposition="outside",
+            cliponaxis=False,
         )
-        chart_layout(fig_stock, 380)
+        chart_layout(fig_stock, 320)
+        fig_stock.update_layout(
+            legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="right", x=1)
+        )
         st.plotly_chart(fig_stock, use_container_width=True)
+        st.caption(
+            f"Warna menunjukkan tingkat kekurangan stok terhadap stok minimum: "
+            f"biru tua jika kekurangan ≥ {int(STOCK_HIGH_RATIO * 100)}%, biru muda jika kurang dari itu."
+        )
     else:
         st.success("Tidak ada item dengan stok akhir di bawah atau sama dengan stok minimum.")
 
-    st.markdown("##### Seluruh Data Inventori")
+    section_title("Seluruh Data Inventori", sub=True)
     all_inventory = inventory[
         [
             "kode_sparepart",
@@ -1204,6 +1421,7 @@ with tab3:
         all_inventory.sort_values(["kritis", "selisih_stok"], ascending=[False, True]),
         hide_index=True,
         use_container_width=True,
+        height=318,
         column_config={
             "kode_sparepart": st.column_config.TextColumn("Kode"),
             "nama_sparepart": st.column_config.TextColumn("Nama Sparepart"),
@@ -1229,12 +1447,15 @@ with tab3:
             f'Admin gudang dan owner perlu memeriksa kebutuhan aktual serta <i>lead time</i> pemasok.'
         )
 
-    st.download_button(
-        "Unduh Tabel Inventori (.CSV)",
-        data=inventory.to_csv(index=False).encode("utf-8-sig"),
-        file_name="inventori_dashboard.csv",
-        mime="text/csv",
-    )
+    dl_inv, _ = st.columns([1, 3])
+    with dl_inv:
+        st.download_button(
+            "Unduh Tabel Inventori (.CSV)",
+            data=inventory.to_csv(index=False).encode("utf-8-sig"),
+            file_name="inventori_dashboard.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
 
 
 # ============================================================
@@ -1242,7 +1463,7 @@ with tab3:
 # ============================================================
 
 st.divider()
-download_col1, download_col2 = st.columns(2)
+download_col1, download_col2, _ = st.columns([1.2, 1.5, 2.3])
 
 with download_col1:
     st.download_button(
@@ -1251,6 +1472,7 @@ with download_col1:
         file_name="servis_terfilter.csv",
         mime="text/csv",
         disabled=filtered.empty,
+        use_container_width=True,
     )
 
 with download_col2:
@@ -1260,6 +1482,7 @@ with download_col2:
         file_name="penggunaan_sparepart_terfilter.csv",
         mime="text/csv",
         disabled=filtered_usage.empty,
+        use_container_width=True,
     )
 
 st.caption(
