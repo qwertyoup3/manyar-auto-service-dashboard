@@ -385,30 +385,52 @@ div[data-testid="stMetricDelta"] {{
     padding: 0 !important;
     border-radius: 0 !important;
 }}
-/* ===== Navigasi Tab: merah saat hover & saat aktif ===== */
-[data-testid="stTabs"] [role="tab"],
-[data-testid="stTabs"] [role="tab"] p,
-[data-baseweb="tab"],
-[data-baseweb="tab"] p {{
-    color: {MUTED} !important;
+/* ===== Navigasi Tab: segmented control, lebar sama rata ===== */
+[data-testid="stTabs"] [role="tablist"] {{
+    background-color: #F1F3F5;
+    border: 1px solid {BORDER_LIGHT};
+    border-radius: 14px;
+    padding: 5px;
+    gap: 4px !important;
+    width: 100%;
+    box-sizing: border-box;
+}}
+[data-testid="stTabs"] [role="tablist"]::after {{
+    display: none !important;
+}}
+[data-testid="stTab"] {{
+    flex: 1 1 0 !important;
+    min-width: 0;
+    justify-content: center !important;
+    height: 40px !important;
+    border-radius: 10px !important;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}}
+[data-testid="stTab"] .react-aria-SelectionIndicator {{
+    display: none !important;
+}}
+[data-testid="stTab"],
+[data-testid="stTab"] * {{
+    color: #4B5563 !important;
     font-size: 0.9rem !important;
     font-weight: 500 !important;
+    text-align: center;
 }}
-[data-testid="stTabs"] [role="tab"]:hover,
-[data-testid="stTabs"] [role="tab"]:hover p,
-[data-baseweb="tab"]:hover,
-[data-baseweb="tab"]:hover p {{
+[data-testid="stTab"]:not([aria-selected="true"]):hover {{
+    background-color: {BG_CARD} !important;
+}}
+[data-testid="stTab"]:not([aria-selected="true"]):hover,
+[data-testid="stTab"]:not([aria-selected="true"]):hover * {{
     color: {MAS_RED} !important;
 }}
-[data-testid="stTabs"] [role="tab"][aria-selected="true"],
-[data-testid="stTabs"] [role="tab"][aria-selected="true"] p,
-[data-baseweb="tab"][aria-selected="true"],
-[data-baseweb="tab"][aria-selected="true"] p {{
-    color: {MAS_RED} !important;
+[data-testid="stTab"][aria-selected="true"] {{
+    background: linear-gradient(180deg, #EE4141 0%, #DC2626 100%) !important;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.30);
+}}
+[data-testid="stTab"][aria-selected="true"],
+[data-testid="stTab"][aria-selected="true"] * {{
+    color: #FFFFFF !important;
     font-weight: 700 !important;
-}}
-[data-baseweb="tab-highlight"] {{
-    background-color: {MAS_RED} !important;
 }}
 
 .insight-card {{
@@ -486,6 +508,29 @@ div[data-testid="stMetricDelta"] {{
 }}
 .stDownloadButton button:hover,
 [data-testid="stDownloadButton"] button:hover {{
+    background-color: {MAS_RED_SOFT};
+    color: {MAS_RED};
+    border-color: {MAS_RED};
+}}
+
+.stButton button,
+[data-testid="stButton"] button {{
+    background-color: {BG_CARD};
+    color: {DARK};
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 0.9rem;
+    padding: 0.45rem 1rem;
+    box-shadow: none;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}}
+.stButton button p,
+[data-testid="stButton"] button p {{
+    color: inherit !important;
+}}
+.stButton button:hover,
+[data-testid="stButton"] button:hover {{
     background-color: {MAS_RED_SOFT};
     color: {MAS_RED};
     border-color: {MAS_RED};
@@ -637,6 +682,11 @@ def sign_diff(diff: float, decimals: int = 1) -> str:
     sign = "+" if diff > 0 else "-" if diff < 0 else ""
     return f"{sign}{angka(abs(diff), decimals)}"
 
+def reset_filters(d0, d1, kategori, keparahan) -> None:
+    """Mengembalikan semua filter sidebar ke nilai awal (dipanggil saat tombol diklik)."""
+    st.session_state["flt_dates"] = (d0, d1)
+    st.session_state["flt_cat"] = list(kategori)
+    st.session_state["flt_sev"] = list(keparahan)
 
 def render_callout(icon_name: str, content_html: str) -> None:
     html = (
@@ -741,12 +791,27 @@ with st.sidebar:
     min_date = valid_dates.min().date()
     max_date = valid_dates.max().date()
 
+    category_options = sorted(service["kategori_kerusakan"].dropna().unique().tolist())
+    severity_order = ["Ringan", "Sedang", "Berat"]
+    available_severity = [
+        item for item in severity_order
+        if item in service["tingkat_keparahan"].dropna().unique()
+    ]
+    available_severity += sorted(
+        set(service["tingkat_keparahan"].dropna().unique()) - set(available_severity)
+    )
+
+    # Nilai awal filter disimpan di session_state agar bisa direset dengan satu tombol
+    st.session_state.setdefault("flt_dates", (min_date, max_date))
+    st.session_state.setdefault("flt_cat", list(category_options))
+    st.session_state.setdefault("flt_sev", list(available_severity))
+
     selected_dates = st.date_input(
         "Rentang tanggal servis",
-        value=(min_date, max_date),
         min_value=min_date,
         max_value=max_date,
         format="DD/MM/YYYY",
+        key="flt_dates",
     )
 
     if isinstance(selected_dates, (tuple, list)):
@@ -759,25 +824,23 @@ with st.sidebar:
     else:
         start_date = end_date = selected_dates
 
-    category_options = sorted(service["kategori_kerusakan"].dropna().unique().tolist())
-    severity_order = ["Ringan", "Sedang", "Berat"]
-    available_severity = [
-        item for item in severity_order
-        if item in service["tingkat_keparahan"].dropna().unique()
-    ]
-    available_severity += sorted(
-        set(service["tingkat_keparahan"].dropna().unique()) - set(available_severity)
-    )
-
     selected_categories = st.multiselect(
         "Kategori pekerjaan/kerusakan",
         options=category_options,
-        default=category_options,
+        key="flt_cat",
     )
     selected_severities = st.multiselect(
         "Tingkat keparahan",
         options=available_severity,
-        default=available_severity,
+        key="flt_sev",
+    )
+
+    st.button(
+        "Reset Filter",
+        on_click=reset_filters,
+        args=(min_date, max_date, category_options, available_severity),
+        use_container_width=True,
+        key="btn_reset_filter",
     )
 
 mask = (
@@ -915,11 +978,13 @@ n_defisit_berat = int((rasio_def >= STOCK_HIGH_RATIO).sum())
 
 bench_servis = f"Rata-rata {angka(avg_bulan)}/bulan" if bench_on and pd.notna(avg_bulan) else None
 bench_acc = (
-    f"Target ≥ {angka(acc_target, 1)}% · selisih {sign_diff(acc_rate - acc_target)} poin"
-    if bench_on and filters_default and pd.notna(acc_target) and total_servis
-    else (f"Baseline seluruh data {angka(acc_base, 2)}%" if bench_on and pd.notna(acc_base) else None)
+    f"Target ≥ {angka(acc_target, 1)}%"
+    if bench_on and pd.notna(acc_target) else None
 )
-bench_durasi = "Per kategori: Tab 2" if bench_on else None
+bench_durasi = (
+    f"Baseline semua data {angka(ref_val('KPI-03', 'baseline'), 1)}"
+    if bench_on and pd.notna(ref_val("KPI-03", "baseline")) else None
+)
 bench_mape = f"Ambang uji < {angka(MAPE_TARGET_UJI, 0)}%" if bench_on else None
 bench_stok = (
     f"Target 0 · defisit ≥ {int(STOCK_HIGH_RATIO * 100)}%: {n_defisit_berat}" if bench_on else None
@@ -941,7 +1006,8 @@ help_acc = f"Tingkat persetujuan: {angka(jumlah_acc)} servis ACC dari {angka(tot
 if bench_on and pd.notna(acc_target):
     help_acc += (
         f" Baseline {angka(acc_base, 2)}%; target ≥ {angka(acc_target, 1)}% "
-        "(baseline + 2 standard error). Angka dalam kurung adalah selisih terhadap target, bukan penilaian."
+        "(baseline + 2 standard error, batas fluktuasi acak bulanan). "
+        "Target dihitung dari seluruh data, bukan dari filter yang sedang aktif."
     )
 help_biaya = "Total biaya sparepart yang terhubung dengan servis sesuai filter."
 if bench_on and pd.notna(biaya_hi):
