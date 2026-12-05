@@ -1,0 +1,8 @@
+kode,kpi,jenis,baseline,batas_bawah,batas_atas,target,satuan,dasar
+KPI-01,ACC Rate,Perbaikan,69.27,,,71.53026570119532,%,Baseline + 2 standard error (batas fluktuasi acak bulanan)
+KPI-02,MAPE estimasi,Ambang uji,7.582442671474849,,,10.0,%,"Ambang penerimaan pada transaksi aktual, bukan target perbaikan"
+KPI-03,Rata-rata durasi ACC,Pemantauan,205.92146672441172,,,,menit,Rentang normal per kategori (lihat tabel durasi per kategori)
+KPI-04,Item stok kritis,Perbaikan,6.0,,,0.0,item,Definisi stok akhir <= stok minimum; bertahap menurut besar defisit
+KPI-05,Biaya sparepart per servis ACC,Pemantauan,735979.5005052693,683651.0795851011,788701.8766387232,,Rp,Rata-rata bulanan +/- 2 simpangan baku
+KPI-06,Total servis per bulan,Pemantauan,1666.6666666666667,1527.1379360529804,1806.195397280353,,servis,Rata-rata bulanan +/- 2 simpangan baku
+KPI-07,Recall servis Lama,Perbaikan,0.0,,,90.0,%,"Baseline naif (selalu menebak Cepat) = 0%; hasil uji model: 95,74%"

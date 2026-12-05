@@ -1,0 +1,15 @@
+metrik,nilai
+Accuracy,0.9321789321789322
+Balanced accuracy,0.9408804525050827
+Precision kelas Lama,0.7974683544303798
+Recall kelas Lama,0.9574468085106383
+F1 kelas Lama,0.8701657458563536
+ROC-AUC,0.9873933510278847
+PR-AUC (average precision),0.9634160356684491
+TN,977.0
+FP,80.0
+FN,14.0
+TP,315.0
+Batas Q3 data latih (menit),258.0
+Jumlah data uji,1386.0
+Jumlah data latih,5541.0

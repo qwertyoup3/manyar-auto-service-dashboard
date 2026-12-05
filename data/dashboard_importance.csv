@@ -1,0 +1,11 @@
+fitur,fitur_label,penurunan_ROC_AUC_mean,simpangan_baku
+kategori_kerusakan,Kategori pekerjaan/kerusakan,0.30352980420010744,0.017014499732929924
+tingkat_keparahan,Tingkat keparahan,0.14709060741388286,0.009596166294609668
+jumlah_item_rencana,Jumlah item pekerjaan,0.03701204590614599,0.0029690319877070806
+kilometer,Kilometer,0.008162833965486971,0.0011438950793037613
+jenis_servis,Jenis servis,2.142325156073155e-05,7.178924522706623e-05
+kategori_kendaraan,Kategori kendaraan,1.5096922240781519e-05,0.0001385816753592355
+waktu_antre_menit,Waktu antre,1.2796438851703228e-05,1.4420373965694599e-05
+akhir_pekan,Akhir pekan,5.8949886845127695e-06,1.731283316638874e-05
+jenis_pelanggan,Jenis pelanggan,-3.738285507254302e-06,4.028002056675917e-05
+jumlah_mekanik,Jumlah mekanik,-3.7095294648792354e-05,5.3604379141191374e-05

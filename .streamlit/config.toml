@@ -1,0 +1,8 @@
+[theme]
+base = "light"
+# Warna utama area konten: dipakai tab aktif/hover (merah brand)
+primaryColor = "#E60000"
+
+[client]
+# Sembunyikan tombol Deploy agar tampilan lebih bersih
+toolbarMode = "minimal"
