@@ -271,7 +271,7 @@ div[data-baseweb="input"] > div:focus-within {{
     border: 1px solid {BORDER_LIGHT};
     border-radius: 12px;
     padding: 10px 18px;
-    margin-bottom: 4px;
+    margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -398,11 +398,13 @@ div[data-testid="stMetricDelta"] {{
 [data-testid="stTabs"] [role="tablist"]::after {{
     display: none !important;
 }}
+[data-testid="stTabs"] [role="tablist"] [role="tab"],
 [data-testid="stTab"] {{
-    flex: 1 1 0 !important;
+    flex: 0 1 300px !important;
     min-width: 0;
+    max-width: 300px !important;
     justify-content: center !important;
-    height: 40px !important;
+    height: 38px !important;
     border-radius: 10px !important;
     transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }}
@@ -467,15 +469,11 @@ div[data-testid="stMetricDelta"] {{
     height: 100%;
 }}
 .rec-number {{
-    display: inline-block;
-    background-color: {MAS_RED_SOFT};
-    color: {MAS_RED_DARK};
-    border: 1px solid {MAS_RED_BORDER};
+    display: block;
+    color: {MAS_RED};
     font-weight: 700;
-    font-size: 0.74rem;
-    padding: 2px 9px;
-    border-radius: 6px;
-    margin-bottom: 6px;
+    font-size: 0.95rem;
+    margin-bottom: 4px;
 }}
 .clean-callout {{
     background-color: {BG_CARD};
@@ -955,8 +953,6 @@ critical_count = int(filtered_inventory["kritis"].sum())
 inventory_count = len(filtered_inventory)
 total_cost = filtered["biaya_sparepart"].fillna(0).sum()
 
-section_title("Ringkasan Indikator Utama")
-
 # Baris pembanding pada kartu KPI; hanya tampil bila file referensi dari notebook tersedia
 bench_on = ref is not None
 acc_base = ref_val("KPI-01", "baseline")
@@ -1093,7 +1089,7 @@ with tab1:
                     y=monthly["total_servis"],
                     name="Total Servis",
                     mode="lines+markers",
-                    line=dict(color=CHART_DARK, width=3),
+                    line=dict(color=CHART_DARK, width=2),
                     marker=dict(size=7, color=CHART_DARK),
                     cliponaxis=False,
                     hovertemplate="Total servis: %{y:,.0f}<extra></extra>",
@@ -1105,7 +1101,7 @@ with tab1:
                     y=monthly["servis_acc"],
                     name="Servis ACC",
                     mode="lines+markers",
-                    line=dict(color=CHART_MID, width=3),
+                    line=dict(color=CHART_MID, width=2),
                     marker=dict(size=7, color=CHART_MID),
                     cliponaxis=False,
                     customdata=monthly["servis_tidak_acc"],
