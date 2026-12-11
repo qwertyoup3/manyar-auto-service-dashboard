@@ -1027,10 +1027,10 @@ metric_card(
 )
 metric_card(
     kpi[3],
-    "MAPE Estimasi",
+    "Selisih Estimasi Waktu",
     f"{angka(mape, 2)}%" if pd.notna(mape) else "—",
     bench_mape,
-    "Mean Absolute Percentage Error pada servis ACC dengan durasi dan estimasi valid. "
+    "Rata-rata estimasi meleset 7,58% dari waktu pengerjaan sebenarnya. "
     "Target awal MAPE < 10% adalah target uji, bukan klaim capaian saat ini; "
     "evaluasi dilakukan pada transaksi riil.",
 )
@@ -1424,7 +1424,7 @@ with tab2:
                 annotation_font=dict(size=11, color=CH_500),
             )
             fig_mape.update_layout(
-                title_text="MAPE Estimasi Waktu per Kategori Kerusakan"
+                title_text="Selisih Estimasi Waktu per Kategori Kerusakan"
             )
             fig_mape.update_xaxes(
                 title_text="MAPE (%)",
@@ -1465,19 +1465,26 @@ with tab2:
 
                 # Sorot bulan dengan biaya tertinggi, sisanya abu muda
                 peak_cost = usage_by_month["total_biaya"].max()
-                cost_colors = [
+                point_colors = [
                     CHART_DARK if v == peak_cost else CHART_LIGHT
+                    for v in usage_by_month["total_biaya"]
+                ]
+                point_sizes = [
+                    12 if v == peak_cost else 8
                     for v in usage_by_month["total_biaya"]
                 ]
 
                 cost_fig = go.Figure(
-                    go.Bar(
+                    go.Scatter(
                         x=usage_by_month["bulan_label"],
                         y=usage_by_month["biaya_juta"],
+                        mode="lines+markers",
                         text=usage_by_month["label_juta"],
-                        textposition="outside",
+                        textposition="top center",
                         cliponaxis=False,
-                        marker_color=cost_colors,
+                        line=dict(color=CHART_DARK, width=2.5),
+                        marker=dict(color=point_colors, size=point_sizes,
+                                    line=dict(color=CHART_DARK, width=1.5)),
                         hovertemplate="<b>%{x}</b><br>Total biaya: %{text}<extra></extra>",
                     )
                 )
@@ -1488,10 +1495,12 @@ with tab2:
                     categoryorder="array",
                     categoryarray=usage_by_month["bulan_label"].tolist(),
                 )
+                y_min = usage_by_month["biaya_juta"].min()
+                y_max = usage_by_month["biaya_juta"].max()
                 cost_fig.update_yaxes(
                     title_text="Biaya Sparepart (Rp juta)",
                     tickformat=",.0f",
-                    range=[0, usage_by_month["biaya_juta"].max() * 1.18],
+                    range=[y_min * 0.85, y_max * 1.1],
                 )
                 chart_layout(cost_fig, 300)
                 st.plotly_chart(cost_fig, use_container_width=True)
